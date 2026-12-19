@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Paper Trading & Algo Dashboard</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen font-sans">
+  <div class="max-w-5xl mx-auto p-6">
+    <!-- Header -->
+    <div class="flex flex-wrap justify-between items-center mb-8 border-b border-slate-800 pb-4">
+      <div>
+        <h1 class="text-2xl font-bold text-emerald-400">AI Algo Paper Trader</h1>
+        <p class="text-xs text-slate-400">Powered by Random Forest ML + Live NSE/Crypto Data</p>
+      </div>
+      <div class="flex items-center gap-4 mt-3 sm:mt-0">
+        <div class="bg-slate-900 px-4 py-2 rounded-lg border border-slate-800">
+          <span class="text-xs text-slate-400 block">Virtual Cash</span>
+          <span id="cashDisplay" class="text-lg font-bold text-white">₹1,00,000.00</span>
+        </div>
+        <button onclick="resetPortfolio()" class="text-xs bg-slate-800 hover:bg-red-900/60 text-slate-300 px-3 py-2 rounded-lg border border-slate-700">
+          Reset
+        </button>
+      </div>
+    </div>
+
+    <!-- Search / Stock Selector -->
+    <div class="bg-slate-900 p-4 rounded-xl border border-slate-800 mb-6 flex flex-wrap gap-3 items-center">
+      <input id="tickerInput" type="text" value="TCS.NS" placeholder="e.g. TCS.NS, RELIANCE.NS, BTC-USD"
+        class="bg-slate-950 border border-slate-700 rounded-lg px-4 py-2 text-sm flex-1 focus:outline-none focus:border-emerald-500" />
+      <button onclick="fetchPrediction()" id="analyzeBtn"
+        class="bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-semibold px-5 py-2 rounded-lg text-sm transition">
+        Analyze Stock
+      </button>
+      <div class="flex gap-2 text-xs">
+        <button onclick="quickSelect('TCS.NS')" class="bg-slate-800 hover:bg-slate-700 px-3 py-1.5 rounded">TCS</button>
+        <button onclick="quickSelect('RELIANCE.NS')" class="bg-slate-800 hover:bg-slate-700 px-3 py-1.5 rounded">RELIANCE</button>
+        <button onclick="quickSelect('INFY.NS')" class="bg-slate-800 hover:bg-slate-700 px-3 py-1.5 rounded">INFY</button>
+        <button onclick="quickSelect('BTC-USD')" class="bg-slate-800 hover:bg-slate-700 px-3 py-1.5 rounded">BTC</button>
+      </div>
+    </div>
+
+    <!-- Status / Loading -->
+    <p id="statusMsg" class="text-xs text-amber-400 mb-4 hidden"></p>
+
+    <!-- Main Signal & Paper Trade Panel -->
+    <div id="resultPanel" class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8 hidden">
+      <!-- ML Signal Card -->
+      <div class="bg-slate-900 p-6 rounded-xl border border-slate-800">
+        <div class="flex justify-between items-start mb-4">
+          <div>
+            <h2 id="stockTitle" class="text-xl font-bold">--</h2>
+            <p class="text-3xl font-extrabold mt-1">₹<span id="stockPrice">0.00</span></p>
+          </div>
+          <span id="signalBadge" class="px-4 py-1.5 rounded-full text-sm font-bold">--</span>
+        </div>
+        <p class="text-sm text-slate-400 mb-4">ML Model Confidence: <span id="confidenceVal" class="text-white font-semibold">--%</span></p>
+        <div class="grid grid-cols-3 gap-3 text-center">
+          <div class="bg-slate-950 p-2.5 rounded-lg border border-slate-800">
+            <span class="text-xs text-slate-400 block">RSI (14)</span>
+            <span id="rsiVal" class="font-semibold text-sm">--</span>
+          </div>
+          <div class="bg-slate-950 p-2.5 rounded-lg border border-slate-800">
+            <span class="text-xs text-slate-400 block">EMA 9</span>
+            <span id="ema9Val" class="font-semibold text-sm">--</span>
+          </div>
+          <div class="bg-slate-950 p-2.5 rounded-lg border border-slate-800">
+            <span class="text-xs text-slate-400 block">EMA 21</span>
+            <span id="ema21Val" class="font-semibold text-sm">--</span>
+          </div>
+          <div class="bg-slate-950 p-2.5 rounded-lg border border-slate-800">
+            <span class="text-xs text-slate-400 block">MACD</span>
+            <span id="macdVal" class="font-semibold text-sm">--</span>
+          </div>
+          <div class="bg-slate-950 p-2.5 rounded-lg border border-slate-800">
+            <span class="text-xs text-slate-400 block">ATR (14)</span>
+            <span id="atrVal" class="font-semibold text-sm">--</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Paper Trade Execution Card -->
+      <div class="bg-slate-900 p-6 rounded-xl border border-slate-800 flex flex-col justify-between">
+        <div>
+          <h3 class="text-lg font-semibold mb-3">Execute Paper Trade</h3>
+          <label class="text-xs text-slate-400 block mb-1">Quantity (Shares)</label>
+          <input id="qtyInput" type="number" value="5" min="1"
+            class="w-full bg-slate-950 border border-slate-700 rounded-lg px-4 py-2 text-sm mb-4 focus:outline-none focus:border-emerald-500" />
+        </div>
+        <div class="flex gap-3">
+          <button onclick="executeTrade('BUY')"
+            class="flex-1 bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold py-2.5 rounded-lg transition">
+            BUY (Virtual)
+          </button>
+          <button onclick="executeTrade('SELL')"
+            class="flex-1 bg-rose-500 hover:bg-rose-600 text-white font-bold py-2.5 rounded-lg transition">
+            SELL (Virtual)
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Trade History Table -->
+    <div class="bg-slate-900 p-6 rounded-xl border border-slate-800">
+      <h3 class="text-lg font-semibold mb-4">Paper Trade History</h3>
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm text-left">
+          <thead class="text-xs text-slate-400 uppercase border-b border-slate-800">
+            <tr>
+              <th class="py-2">Time</th>
+              <th class="py-2">Stock</th>
+              <th class="py-2">Type</th>
+              <th class="py-2">Qty</th>
+              <th class="py-2">Price</th>
+              <th class="py-2">Total Value</th>
+            </tr>
+          </thead>
+          <tbody id="tradeTableBody" class="divide-y divide-slate-800/60">
+            <tr><td colspan="6" class="py-4 text-center text-slate-500">No paper trades yet.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const API_BASE = "https://ml-trading-backend-738m.onrender.com";
+    let currentStock = null;
+
+    // Load Portfolio from LocalStorage
+    let portfolio = JSON.parse(localStorage.getItem("paperPortfolio")) || {
+      cash: 100000,
+      holdings: {},
+      trades: []
+    };
+
+    function saveAndRender() {
+      localStorage.setItem("paperPortfolio", JSON.stringify(portfolio));
+      document.getElementById("cashDisplay").innerText = "₹" + portfolio.cash.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+      const tbody = document.getElementById("tradeTableBody");
+      if (portfolio.trades.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" class="py-4 text-center text-slate-500">No paper trades yet.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = portfolio.trades.map(t => `
+        <tr>
+          <td class="py-2.5 text-slate-400">${t.time}</td>
+          <td class="py-2.5 font-semibold">${t.ticker}</td>
+          <td class="py-2.5 font-bold ${t.type === 'BUY' ? 'text-emerald-400' : 'text-rose-400'}">${t.type}</td>
+          <td class="py-2.5">${t.qty}</td>
+          <td class="py-2.5">₹${t.price.toFixed(2)}</td>
+          <td class="py-2.5">₹${(t.qty * t.price).toLocaleString("en-IN", { minimumFractionDigits: 2 })}</td>
+        </tr>
+      `).join("");
+    }
+
+    function quickSelect(ticker) {
+      document.getElementById("tickerInput").value = ticker;
+      fetchPrediction();
+    }
+
+    async function fetchPrediction() {
+      const ticker = document.getElementById("tickerInput").value.trim().toUpperCase();
+      if (!ticker) return;
+
+      const statusMsg = document.getElementById("statusMsg");
+      const btn = document.getElementById("analyzeBtn");
+      statusMsg.innerText = "Fetching live data & ML prediction... (Render free server may take 30s on first wake-up)";
+      statusMsg.classList.remove("hidden");
+      btn.disabled = true;
+
+      try {
+        const res = await fetch(`${API_BASE}/predict/${ticker}`);
+        if (!res.ok) throw new Error("Stock not found or API error");
+        const data = await res.json();
+        currentStock = data;
+
+        document.getElementById("stockTitle").innerText = data.ticker;
+        document.getElementById("stockPrice").innerText = data.latest_price.toFixed(2);
+        document.getElementById("confidenceVal").innerText = data.confidence_percent + "%";
+
+        const badge = document.getElementById("signalBadge");
+        badge.innerText = data.signal;
+        if (data.signal === "BUY") {
+          badge.className = "px-4 py-1.5 rounded-full text-sm font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/40";
+        } else {
+          badge.className = "px-4 py-1.5 rounded-full text-sm font-bold bg-rose-500/20 text-rose-400 border border-rose-500/40";
+        }
+
+        document.getElementById("rsiVal").innerText = data.indicators.RSI;
+        document.getElementById("ema9Val").innerText = data.indicators.EMA_9;
+        document.getElementById("ema21Val").innerText = data.indicators.EMA_21;
+        document.getElementById("macdVal").innerText = data.indicators.MACD;
+        document.getElementById("atrVal").innerText = data.indicators.ATR;
+
+        document.getElementById("resultPanel").classList.remove("hidden");
+        statusMsg.classList.add("hidden");
+      } catch (err) {
+        statusMsg.innerText = "Error: " + err.message;
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function executeTrade(type) {
+      if (!currentStock) return;
+      const qty = parseInt(document.getElementById("qtyInput").value);
+      if (isNaN(qty) || qty <= 0) return alert("Enter a valid quantity.");
+
+      const totalCost = qty * currentStock.latest_price;
+      const ticker = currentStock.ticker;
+
+      if (type === "BUY") {
+        if (portfolio.cash < totalCost) return alert("Insufficient virtual cash!");
+        portfolio.cash -= totalCost;
+        portfolio.holdings[ticker] = (portfolio.holdings[ticker] || 0) + qty;
+      } else {
+        const owned = portfolio.holdings[ticker] || 0;
+        if (owned < qty) return alert(`You only own ${owned} shares of ${ticker}.`);
+        portfolio.cash += totalCost;
+        portfolio.holdings[ticker] -= qty;
+      }
+
+      portfolio.trades.unshift({
+        time: new Date().toLocaleTimeString(),
+        ticker,
+        type,
+        qty,
+        price: currentStock.latest_price
+      });
+
+      saveAndRender();
+    }
+
+    function resetPortfolio() {
+      if (!confirm("Reset virtual balance to ₹1,00,000?")) return;
+      portfolio = { cash: 100000, holdings: {}, trades: [] };
+      saveAndRender();
+    }
+
+    saveAndRender();
+    fetchPrediction();
+  </script>
+</body>
+</html>
